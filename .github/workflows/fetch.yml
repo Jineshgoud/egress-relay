@@ -1,0 +1,20 @@
+name: egress-fetch
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL to fetch'
+        required: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch URL
+        run: |
+          curl -sSL -m 60 "${{ github.event.inputs.url }}" -o /tmp/result.txt || echo "FETCH_FAILED $?" > /tmp/result.txt
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: /tmp/result.txt
