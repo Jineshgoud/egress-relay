@@ -1,0 +1,32 @@
+name: egress-fetch-git
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'URL to fetch'
+        required: true
+      branch:
+        description: 'branch to push result to'
+        required: false
+        default: fetched
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fetch URL
+        run: |
+          curl -sSL -m 180 "${{ github.event.inputs.url }}" -o /tmp/result.bin && echo "FETCH OK $(wc -c </tmp/result.bin) bytes" || echo "FETCH_FAILED $?" > /tmp/result.bin
+      - name: Commit and push result
+        run: |
+          BRANCH="${{ github.event.inputs.branch }}"
+          git config user.name "egress-relay-bot"
+          git config user.email "bot@egress-relay"
+          git checkout -b "$BRANCH" || git checkout "$BRANCH"
+          mkdir -p fetched
+          cp /tmp/result.bin fetched/result.bin
+          git add fetched/result.bin
+          git commit -m "fetched result to $BRANCH" --allow-empty
+          git push origin "$BRANCH"
