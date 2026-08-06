@@ -23,12 +23,14 @@ jobs:
           curl -sSL -m 240 "${{ github.event.inputs.url }}" -o /tmp/result.bin && echo "FETCH OK $(wc -c </tmp/result.bin) bytes" || echo "FETCH_FAILED $?" > /tmp/result.bin
       - name: Commit and push result
         run: |
+          set -x
           BRANCH="${{ github.event.inputs.branch }}"
           git config user.name "egress-relay-bot"
           git config user.email "bot@egress-relay"
-          git checkout -b "$BRANCH" 2>/dev/null || git checkout "$BRANCH"
+          git checkout -B "$BRANCH" 2>&1 | tail -3
           mkdir -p fetched
           cp /tmp/result.bin fetched/result.bin
-          git add fetched/result.bin
-          git commit -m "fetched result to $BRANCH" --allow-empty
-          git push origin "$BRANCH" --force
+          git add -f fetched/result.bin
+          git commit -m "fetched result to $BRANCH" 2>&1 | tail -5
+          git push origin "$BRANCH" --force 2>&1 | tail -5 || { git push origin "HEAD:$BRANCH" --force 2>&1 | tail -5; }
+          git ls-remote origin "$BRANCH"
