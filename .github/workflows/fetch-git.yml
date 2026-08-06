@@ -22,16 +22,26 @@ jobs:
       - name: Fetch URL
         run: |
           curl -sSL -m 240 "${{ github.event.inputs.url }}" -o /tmp/result.bin && echo "FETCH OK $(wc -c </tmp/result.bin) bytes" || echo "FETCH_FAILED $?" > /tmp/result.bin
-      - name: Commit and push result
+      - name: Split and push result
         run: |
-          set -x
+          set -e
+          echo "SIZE: $(wc -c < /tmp/result.bin) bytes"
+          if [ "$(wc -c < /tmp/result.bin)" -gt 95000000 ]; then
+            split -b 40m /tmp/result.bin /tmp/part_
+            ls -la /tmp/part_*
+          fi
           git config user.name "egress-relay-bot"
           git config user.email "bot@egress-relay"
           github_token="${{ secrets.GITHUB_TOKEN }}"
           git remote set-url origin "https://x-access-token:${github_token}@github.com/Jineshgoud/egress-relay.git"
           mkdir -p fetched
-          cp /tmp/result.bin fetched/result.bin
-          git add -f fetched/result.bin
-          git commit -m "fetched result (${{ github.event.inputs.url }})"
-          git push origin main 2>&1 | tail -10
-          git ls-remote origin main | head -1
+          if [ "$(wc -c < /tmp/result.bin)" -gt 95000000 ]; then
+            cp /tmp/part_* fetched/
+            printf 'split\n' > fetched/MODE
+          else
+            cp /tmp/result.bin fetched/result.bin
+            printf 'single\n' > fetched/MODE
+          fi
+          git add -f fetched/
+          git commit -m "fetched ${{ github.event.inputs.url }}" || echo "nothing to commit"
+          git push origin main 2>&1 | tail -6
